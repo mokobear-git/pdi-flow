@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDI タイムアウト練習問題</title>
+<style>
+:root{
+  --bg:#f4f6f1; --card:#fff; --ink:#26302a; --sub:#667267; --line:#dde3d8;
+  --accent:#3f8f5b; --accent-d:#2f6f45; --ok:#2e8b57; --ng:#c8453b; --warn:#e9a43a;
+  --okbg:#e6f4ea; --ngbg:#fbeae8; --chip:#eef3ea;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#1a1f1b; --card:#242b25; --ink:#e9eee9; --sub:#9aa89c; --line:#37423a;
+    --accent:#58b377; --accent-d:#7ad096; --okbg:#1f3a28; --ngbg:#43231f; --chip:#2c352e; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;line-height:1.7}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.4rem;margin:8px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0}
+.sub{color:var(--sub);font-size:.9rem}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{background:var(--accent-d)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 2px}
+.progress>i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.chip{display:inline-block;background:var(--chip);border-radius:99px;padding:2px 12px;font-size:.82rem;color:var(--sub);margin-right:6px}
+.scene{background:var(--chip);border-radius:10px;padding:12px 14px;margin:10px 0}
+.qlabel{font-weight:700;margin:14px 0 8px}
+.choice{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px}
+.choice:hover:not(:disabled){border-color:var(--accent)}
+.choice.right{background:var(--okbg);border-color:var(--ok)}
+.choice.wrong{background:var(--ngbg);border-color:var(--ng)}
+textarea{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical;min-height:90px}
+textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+.verdict{font-weight:700;margin:6px 0}
+.verdict.ok{color:var(--ok)} .verdict.ng{color:var(--ng)}
+.box{border-left:4px solid var(--accent);background:var(--chip);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.box.expl{border-color:var(--warn)}
+.pts li{list-style:none;margin:2px 0}
+.pts{padding:0;margin:6px 0}
+.score{font-size:3rem;font-weight:800;text-align:center;margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.mk-ok{color:var(--ok);font-weight:700}.mk-ng{color:var(--ng);font-weight:700}.mk-na{color:var(--sub)}
+#over{position:fixed;inset:0;pointer-events:none;display:none;z-index:50}
+#congrats{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:60;background:rgba(0,0,0,.35);backdrop-filter:blur(2px)}
+#congrats .pop{background:var(--card);border-radius:22px;padding:32px 40px;text-align:center;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+#congrats .big{font-size:2.6rem;font-weight:800;color:var(--accent)}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+.flow{font-size:.78rem;color:var(--sub);margin-top:4px}
+html{-webkit-text-size-adjust:100%}
+button,.choice{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+textarea,select,input{font-size:16px} /* iOSで入力時に拡大されないように */
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:max(60px,env(safe-area-inset-bottom))}
+#congrats .pop{max-width:88vw}
+@media (max-width:600px){
+  .wrap{padding-top:12px}
+  h1{font-size:1.15rem}
+  .card{padding:14px;margin:10px 0;border-radius:12px}
+  button{padding:13px 14px;min-height:46px}
+  .choice{padding:14px;margin:10px 0;line-height:1.55}
+  .row>button{flex:1 1 100%}
+  .row.nav{justify-content:stretch}
+  textarea{min-height:120px}
+  .scene{font-size:.95rem}
+  table{font-size:.82rem}
+  .score{font-size:2.4rem}
+  .hint-key{display:none}
+  #congrats .pop{padding:24px 20px}
+  #congrats .big{font-size:2rem}
+}
+</style>
+</head>
+<body>
+<canvas id="over"></canvas>
+<div id="congrats"><div class="pop"><div style="font-size:3.5rem">🎉</div><div class="big">おめでとう！</div><p id="cmsg"></p><button class="primary" onclick="closeCongrats()">結果を見る</button></div></div>
+<div class="wrap" id="app"></div>
+
+<script>
+const I = '(椅子|いす|イス)';
+const TO_I = 'タイムアウトの' + I;
+const NG_INDIRECT = 'ましょうか|ませんか|ですか|かな|ない(で|ように)|やめ';
+
+/* 各問題: 場面→親の行動(4択)→セリフ(自由記述)
+   act: [正解, 誤答1, 誤答2, 誤答3]
+   line: null なら行動のみの問題 */
+const QS = [
+ { node:'命令', scene:'遊びの場面（CDI）の途中。ここからPDIを始めます。',
+   act:['直接的な命令を1つ、普通の声の調子で出す','「〜しようか？」と一緒にやることを提案する','椅子の警告を先に出す','具体的賞賛をしてCDIを続ける'],
+   actWhy:'PDIは「命令」から始まります。直接的・肯定的・具体的に、1回に1つ、普通の声で出します。',
+   line:{ ask:'子どもに出す命令のセリフを書いてください（例：ブロックを親の手にのせる課題）',
+     model:'「赤いブロックをママの手の上にのせてください。」',
+     groups:['ください|なさい'], ng:NG_INDIRECT,
+     points:['直接的な言い方（〜してください／〜しなさい）','質問・提案の形（〜しようか？）になっていない'],
+     why:'命令は「〜しようか？」「〜してくれる？」ではなく直接的に。選択肢を与えると、従うかどうかを子どもが決められるように聞こえてしまいます。肯定形で（〜しないで、ではなく〜してください）、1回に1つだけ出します。'}},
+
+ { node:'命令→（5秒）', scene:'命令を出したあと、子どもは動かずに遊び続けている。',
+   act:['心の中で5秒数えて、静かに待つ','すぐに同じ命令を大きな声で繰り返す','理由を説明して納得させる','すぐ椅子の警告を出す'],
+   actWhy:'ぐずぐずしている時は「5秒ルール」。5秒間静かに待ち、5秒たっても従い始めなければ「従わない」と判断します。',
+   line:null},
+
+ { node:'椅子の警告', scene:'5秒たっても、子どもは命令に従い始めない。',
+   act:['椅子の警告を、決まった言葉で言い切る','タイムアウトの椅子にすぐ連れて行く','もう一度、命令を繰り返す','「どうしてしないの？」と理由を尋ねる'],
+   actWhy:'従わない時は、いきなり椅子へ連れて行かず、まず「警告」で2度目のチャンスを与えます。',
+   line:{ ask:'椅子の警告のセリフを書いてください',
+     model:'「もし○○ちゃんが［赤いブロックを箱に入れ］なかったら、○○ちゃんはタイムアウトの椅子に座ることになります。」',
+     groups:['もし','なかったら|なければ',TO_I,'座る|行く'], ng:'',
+     points:['「もし〜なかったら」（「もし〜なければ」でもOK）の形','「タイムアウトの椅子」と言う','「座ることになります」（「行くことになります」でもOK）と言い切る'],
+     why:'警告はいつも同じ言葉で、言い切ります。親は何を言うか考えずに済み、落ち着いていられます。警告は子どもへの2度目のチャンスで、従えばタイムアウトを避けられます。'}},
+
+ { node:'従う→具体的賞賛', scene:'最初の命令に、すぐ従ってくれた（警告前）。',
+   act:['命令に従ったことへの具体的賞賛をする','「いいでしょう」だけ言って次の命令を出す','何も言わずに遊びに戻る','「次もできるよね？」と念を押す'],
+   actWhy:'命令にすぐ従えた時は、従ったこと自体を具体的に賞賛します（「ブロックをくれてすごい」ではなく「聞いてくれてありがとう」）。',
+   line:{ ask:'賞賛のセリフを書いてください',
+     model:'「すぐに言うことをきいてくれてありがとう。」（例）',
+     groups:['ありがとう|すてき|えらい|すごい|よく|上手|助かり','聞い|きい|従っ|言うこと|してくれ|入れてくれ|渡してくれ'], ng:'',
+     points:['ほめる・感謝の言葉（ありがとう／すてき など）','「言うことを聞いてくれた」ことに焦点を当てる'],
+     why:'賞賛は「命令に従ったこと」に向けます。行動をほめることで、従うことが増えます。'}},
+
+ { node:'従う→具体的賞賛', scene:'椅子の警告を聞いて、子どもが命令に従ってくれた。',
+   act:['従ったことへの具体的賞賛をする','警告を取り消したことを謝る','椅子に一度座らせる','何も言わず次の命令を出す'],
+   actWhy:'警告の後でも、従ったら賞賛します。警告はタイムアウトを避けるチャンスです。',
+   line:{ ask:'賞賛のセリフを書いてください',
+     model:'「すぐに言うことを聞いてくれてありがとう。」（例）',
+     groups:['ありがとう|すてき|えらい|すごい|よく|上手|助かり','聞い|きい|従っ|言うこと|してくれ|入れてくれ|渡してくれ'], ng:'',
+     points:['ほめる・感謝の言葉','「言うことを聞いてくれた」ことに焦点を当てる'],
+     why:'警告に従えた場合も、「命令に従ったこと」を具体的にほめます。'}},
+
+ { node:'椅子', scene:'椅子の警告のあとも、子どもは従わない。',
+   act:['立ち上がり、子どもを椅子に連れて行きながら理由を言う','警告をもう一度繰り返す','説得するために理由を詳しく説明する','タイムアウトの部屋に連れて行く'],
+   actWhy:'警告後も従わなければ、親は立ち上がって動きながら、最小限の言葉で結果を伝えます。素早く、静かに、安全に連れて行きます。',
+   line:{ ask:'椅子に連れて行きながら言うセリフを書いてください',
+     model:'「○○ちゃんは、私がしなさいと言ったことをしなかったから、タイムアウトの椅子に座ることになりました。」',
+     groups:['しなかったから',TO_I,'座る|なりました'], ng:'',
+     points:['「（私が）言ったことをしなかったから」と理由を言う','「タイムアウトの椅子」','「座ることになりました」と結果を伝える'],
+     why:'親の注目を最小限にするため、理由と結果だけを最小限の言葉で伝えます。'}},
+
+ { node:'椅子', scene:'子どもをタイムアウトの椅子に座らせた。',
+   act:['子どもの手が届かない所まで一歩下がり、立ったまま中立的に言う','子どもの隣にしゃがんで、気持ちを聞く','「3分間ね」とタイマーを見せて遠くへ去る','椅子の前で目線を合わせて説明する'],
+   actWhy:'子どもの手が届かない位置まで下がり、立ったまま中立的な態度で言います。腰をかがめたりしません。',
+   line:{ ask:'椅子から離れるときのセリフを書いてください',
+     model:'「私が降りていいと言うまで椅子に座っていなさい。」',
+     groups:['降りていい|おりていい|いいと言う|いいという|いいって言う','まで','座って'], ng:'',
+     points:['親（私／ママ／お母さん）が「（降りて）いいと言う」まで、という条件','「椅子に座っていなさい」'],
+     why:'「私が」のほか、「ママが」「お母さんが降りていいというまで椅子に座っていなさい」でもOKです。タイムアウトを終えるのは、タイマーでも子どもでもなく親の「降りていい」の一言です。ここから3分＋静かな5秒を計ります。'}},
+
+ { node:'椅子', scene:'椅子の上で子どもが泣いたり、「お母さん大嫌い！」と叫んだり、「おしっこに行きたい」と言う。',
+   act:['椅子の上での行動はすべて無視する','「そんなこと言わないの」と短く注意する','なだめて気持ちを受け止める','静かになるよう声をかける'],
+   actWhy:'子どもは親の注意を引くために考えられることを全部やります。感情的に対処せず、すべて無視します。',
+   line:null},
+
+ { node:'課題に戻る', scene:'3分間＋静かな5秒間が過ぎた。子どもは椅子に静かに座っている。',
+   act:['子どものところへ行き、静かに座れたことを伝えて、課題をするか尋ねる','黙って椅子から降ろして遊びに戻す','そのままもう3分追加する','具体的賞賛をして次の命令を出す'],
+   actWhy:'最後の5秒の静けさが大切です。静かにした時にタイムアウトが終わると学べます。そのうえで、もう一度課題に取り組む機会を与えます。',
+   line:{ ask:'子どもに話しかけるセリフを書いてください',
+     model:'「○○ちゃんは椅子の上に静かに座っていることができました。［赤いブロックを箱に入れ］ますか？」',
+     groups:['静かに','座っ|座る','できました','ますか|ましょうか|ですか|ませんか'], ng:'',
+     points:['「静かに座っていることができました」','元の命令を「〜しますか？」と尋ねる'],
+     why:'子どもは言葉で答える必要はありません。椅子から降りて課題に向かえば「はい」、反応しない・口答えすれば「いや」と判断します。'}},
+
+ { node:'「いや」の場合', scene:'「○○ちゃんは椅子の上に静かに座ることができました。～しますか？」と聞くと、子どもは不機嫌な顔で動かない（＝「いや」）。',
+   act:['もう一度椅子に座るよう言い、3分＋5秒を再計測する','命令をもう一度やさしく説得する','部屋の警告を出す','賞賛して課題に戻す'],
+   actWhy:'「いや」なら椅子に残して、もう一度3分間＋静かな5秒を計ります。',
+   line:{ ask:'「いや」への対応のセリフを書いてください',
+     model:'「お母さんが降りていいというまで、椅子に座っていなさい。」',
+     groups:['降りていい|おりていい','まで','座って'], ng:'',
+     points:['親が「降りていい」と言うまで、という条件','「椅子に座っていなさい」'],
+     why:'言葉で「いや」と言う必要はなく、態度で示せば十分です。同じセリフでもう一度タイムアウトを繰り返します。'}},
+
+ { node:'課題に戻る', scene:'タイムアウトの椅子に3分＋静かな5秒座ったあと、「○○ちゃんは椅子の上に静かに座ることができました。～しますか？」と聞くと、子どもは椅子から降りて課題（最初の命令）に取り組もうとしている（＝「はい」）。',
+   act:['黙って指を指して示す。必要であれば、命令を1回繰り返すこともできる','椅子に戻す','具体的賞賛をして遊びに戻す','何も言わず見守る'],
+   actWhy:'「はい」の場合は、課題に取り組むのを手伝います。黙って指さしで示し、必要であれば命令を1回だけ繰り返すこともできます。「わかりました」のような簡単で中立な承認を言ってもよい、という補足もあります（必須ではありません）。',
+   line:null},
+
+ { node:'椅子に戻る', scene:'タイムアウトの椅子に3分＋静かな5秒座ったあと、子どもは椅子から降りて課題（最初の命令）に戻った。しかし、課題に取り組もうとせず、最初の命令にここでも従わなかった。',
+   act:['椅子に戻すと伝えて、タイムアウトの椅子に戻す','もう一度警告を出す','部屋に連れて行く','賞賛をして二番目の命令を出す'],
+   actWhy:'課題に戻っても従わなければ、椅子に戻します（3分＋静かな5秒を再計測）。',
+   line:{ ask:'椅子に戻すときのセリフを書いてください',
+     model:'「お母さんが言ったことをしなかったから、○○ちゃんはタイムアウトの椅子に戻ることになりました。」',
+     groups:['しなかった',TO_I,'戻|座る'], ng:'',
+     points:['「（ママが）言ったことをしなかったから／しなかったので」','「タイムアウトの椅子に戻る（または座る）ことになりました」'],
+     why:'従わなかった理由と結果を、最小限の言葉で短く伝えます。「ママがしなさいと言ったことをしなかったので」「タイムアウトの椅子に座ることになりました」でもOKです。'}},
+
+ { node:'椅子に戻す／部屋の警告', scene:'タイムアウトの椅子に座っている途中で、子どもが椅子から降りた（1回目・これまで部屋の警告を受けたことはない）。',
+   act:['椅子に戻しながら「部屋の警告」を出す','そのままタイムアウトの部屋に連れて行く','今回は大目に見て、座らせずに続ける','最初から3分をやり直すとだけ伝える'],
+   actWhy:'初めて降りたときだけ、部屋の警告を出します。この警告は一生に一度だけです。',
+   line:{ ask:'椅子に戻しながら言う部屋の警告のセリフを書いてください（椅子から離れたあとに言うセリフは含みません）',
+     model:'「○○ちゃんは、お母さんがいいと言う前に椅子から降りました。もし、○○ちゃんがまた椅子から降りたら、○○ちゃんはタイムアウトの部屋に行くことになります。」',
+     groups:['前に','降りました|おりました|降りた','また','タイムアウトの部屋','行くことに|行く'], ng:'',
+     points:['いいと言う前に降りたと伝える','「もしまた降りたら」と条件を言う','「タイムアウトの部屋に行くことになる」'],
+     why:'椅子に戻しながら言うのはここまでです。椅子に座らせたあと、一歩離れてから「お母さんが降りていいと言うまで椅子に座っていなさい」と言います（3分＋5秒を再計測）。部屋の警告は一生に一度だけ。いったん与えたら、次からは降りたらすぐ部屋へ行きます。'}},
+
+ { node:'タイムアウトの部屋', scene:'部屋の警告のあと、また椅子から降りた。',
+   act:['タイムアウトの部屋に連れて行き、1分＋静かな5秒を過ごさせる','もう一度警告して椅子に戻す','叱って3分追加する','理由を説明して話し合う'],
+   actWhy:'部屋の警告後に降りたら、警告なしでタイムアウトの部屋へ。部屋では1分＋静かな5秒間、親はドアのすぐ外にいます。',
+   line:{ ask:'部屋に連れて行きながら言うセリフを書いてください',
+     model:'「お母さんがいいという前に椅子から降りたから、○○ちゃんはタイムアウトの部屋に行くことになりました。」',
+     groups:['前に','降りたから|降りたので|おりたから|おりたので','タイムアウトの部屋','行くことに'], ng:'',
+     points:['いいと言う前に降りたから（「降りたので」でもOK）','「タイムアウトの部屋に行くことになりました」'],
+     why:'椅子に座ることを確実に学ばせるためのバックアップ手順です。一貫して使えば、すぐに必要なくなります。'}},
+
+ { node:'タイムアウトの椅子', scene:'部屋で1分＋静かな5秒が過ぎた。',
+   act:['黙って椅子に戻し、一歩下がってセリフを言う','部屋の中で理由を話して聞かせる','「もう降りちゃだめよ」と警告し直す','そのまま課題に戻らせる'],
+   actWhy:'部屋から出したら、余計な話をせず「黙って」椅子に戻します。そして椅子の手順（3分＋5秒）をやり直します。',
+   line:{ ask:'椅子に戻したあと、一歩下がって言うセリフを書いてください',
+     model:'「お母さんが降りていいと言うまで、椅子に座っていなさい。」',
+     groups:['降りていい|おりていい','まで','座って'], ng:'',
+     points:['「降りていいと言うまで」','「椅子に座っていなさい」'],
+     why:'部屋のあとは再び椅子へ。座れたら課題に戻り、また降りたら部屋、をくり返します。'}},
+
+ { node:'承認', scene:'タイムアウトの後、子どもが最初の命令に従った。',
+   act:['簡単で中立な承認の言葉を言う','熱烈な具体的賞賛をする','「どうして最初からできなかったの？」と話す','何も言わずにCDIに戻る'],
+   actWhy:'従ったら、まず簡単で中立な承認だけを言います。タイムアウトの後なので、大きな賞賛はまだしません。',
+   line:{ ask:'承認のセリフを書いてください',
+     model:'「いいでしょう。」',
+     groups:['いいでしょう'], ng:'',
+     points:['「いいでしょう」のような簡単で中立な承認'],
+     why:'タイムアウトを経てやっと従った時は、大きな具体的賞賛をせず、短く中立な承認にとどめます。'}},
+
+ { node:'二番目の命令', scene:'タイムアウトの椅子に座ったあと、子どもが最初の命令に従った。親が「いいでしょう」と簡単な承認の言葉を言った、その直後。',
+   act:['すぐに別の簡単な命令を出す','しばらく間をおいて様子を見る','最初の命令をもう一度出す','熱烈な賞賛をしてCDIに戻る'],
+   actWhy:'承認の後は、すぐに別の簡単な命令を出します。ここで従えば、心おきなくほめられます。',
+   line:{ ask:'二番目の命令のセリフを書いてください（簡単な命令）',
+     model:'「青いブロックをママの手の上に置いてください。」',
+     groups:['ください|なさい|渡して|入れて|置いて'], ng:NG_INDIRECT,
+     points:['簡単な課題の直接的な命令'],
+     why:'従いやすい簡単な命令にして、従う経験をすぐに作ります。'}},
+
+ { node:'熱烈な具体的賞賛', scene:'タイムアウトの椅子に座った後、二番目の命令に子どもがすぐ従った。',
+   act:['熱烈に具体的賞賛をして、CDIに戻る','「いいでしょう」と短く承認する','また別の命令を出し続ける','何も言わない'],
+   actWhy:'二番目の命令に従えたら、熱烈で具体的な賞賛を。ここで遊び（CDI）に戻ります。',
+   line:{ ask:'賞賛のセリフを書いてください',
+     model:'「すぐに言うことを聞いてくれてありがとう！これでまた○○ちゃんと一緒に遊べるね。」',
+     groups:['ありがとう|すてき|えらい|すごい|よく|上手','すぐ|聞い|きい|渡して|置いて|くれて'], ng:'',
+     points:['ほめる・感謝の言葉','すぐに言うことを聞いてくれたことを具体的に伝える'],
+     why:'従ったことを具体的にほめると、従う行動が増えます。賞賛のあとは「また一緒に遊べるね」と伝えて、CDI（遊び）に戻ります。'}},
+
+ { node:'二番目の命令（従わない）', scene:'タイムアウトの椅子に座ったあと、子どもは最初の命令に従い、親は承認の言葉を言って二番目の命令を出した。しかし、子どもはその二番目の命令には従わなかった。',
+   act:['警告を与え、PDIの手順を続ける','今回は賞賛して終わりにする','別の命令に変えて、最初からやり直す','叱って部屋に連れて行く'],
+   actWhy:'二番目の命令に従わない場合も、警告を出して、PDIの手順を続けます。',
+   line:null}
+];
+
+/* ----- 正規化・判定 ----- */
+const norm = s => s.normalize('NFKC').replace(/[\s、。，．,.「」『』！!？?・\[\]［］()（）○〇◯"“”~〜]/g,'');
+function judgeLine(l, text){
+  const t = norm(text);
+  if(!t) return {ok:false,hits:l.groups.map(()=>false),ng:false};
+  const hits = l.groups.map(g=>new RegExp(g).test(t));
+  const ng = l.ng ? new RegExp(l.ng).test(t) : false;
+  return {ok: hits.every(Boolean) && !ng, hits, ng};
+}
+const esc = s => s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]} return a };
+
+/* ----- 状態 ----- */
+let order, cur, res, phase, opts;
+const app = document.getElementById('app');
+const total = ids => ids.reduce((s,i)=>s+1+(QS[i].line?1:0),0);
+
+function start(ids){
+  order = ids || QS.map((_,i)=>i);
+  cur = 0; res = order.map(()=>({pick:null,aOK:null,text:'',lOK:null,auto:null}));
+  newQ();
+}
+function newQ(){
+  const q = QS[order[cur]];
+  opts = shuffle(q.act.map((t,i)=>({t,ok:i===0})));
+  phase = 'action'; render();
+}
+
+function head(){
+  const pct = Math.round(cur/order.length*100);
+  const q = QS[order[cur]];
+  return `<div class="row" style="justify-content:space-between"><span class="sub">${cur+1} / ${order.length} 問目（<a href="#" onclick="home();return false" style="color:inherit">最初の画面に戻る</a>）</span><span class="chip">フロー：${esc(q.node)}</span></div>
+  <div class="progress"><i style="width:${pct}%"></i></div>`;
+}
+
+function render(){
+  const q = QS[order[cur]], r = res[cur];
+  let h = `<h1>PDI タイムアウト練習問題</h1>` + `<div class="card">${head()}<div class="scene">📍 ${esc(q.scene)}</div>`;
+  h += `<div class="qlabel">① 親は次にどうする？（4択）</div>`;
+  opts.forEach((o,i)=>{
+    let cls='';
+    if(r.pick!==null){ if(o.ok) cls='right'; else if(i===r.pick) cls='wrong'; }
+    h += `<button class="choice ${cls}" ${r.pick!==null?'disabled':''} onclick="pick(${i})">${'ABCD'[i]}．${esc(o.t)}</button>`;
+  });
+  if(r.pick!==null){
+    h += `<div class="verdict ${r.aOK?'ok':'ng'}">${r.aOK?'⭕ 正解！':'❌ 不正解'}</div><div class="box expl">${esc(q.actWhy)}</div>`;
+    if(q.line){
+      h += `<div class="qlabel">② そのときのセリフは？（自由記述）</div><div class="sub">${esc(q.line.ask)}</div>`;
+      if(r.lOK===null){
+        h += `<textarea id="ta" placeholder="ここにセリフを入力（[ ]や○○ちゃんの部分は自由でOK）">${esc(r.text)}</textarea>
+        <div class="row" style="margin-top:10px"><button class="primary" onclick="submitLine()">回答する</button><button onclick="skipLine()">わからない</button><span class="sub hint-key">Ctrl+Enterでも回答できます</span></div>`;
+      } else {
+        h += lineResult(q,r);
+      }
+    }
+    if(!q.line || r.lOK!==null){
+      h += `<div class="row nav" style="margin-top:16px;justify-content:flex-end"><button class="primary" onclick="next()">${cur+1<order.length?'次の問題へ →':'結果を見る'}</button></div>`;
+    }
+  }
+  h += `</div>`;
+  app.innerHTML = h;
+  const ta = document.getElementById('ta');
+  if(ta){ ta.focus(); ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) submitLine(); }); }
+}
+
+function lineResult(q,r){
+  const l = q.line, j = judgeLine(l, r.text);
+  let h = `<div class="verdict ${r.lOK?'ok':'ng'}">${r.lOK?'⭕ セリフOK！':'❌ セリフ要確認'}${r.lOK!==r.auto?'（手動で変更）':''}</div>`;
+  h += `<div class="box"><div class="sub">あなたの回答</div>${r.text?esc(r.text).replace(/\n/g,'<br>'):'<span class="sub">（未回答）</span>'}</div>`;
+  h += `<ul class="pts">` + l.points.map((p,i)=>{
+    const ok = j.hits[i]!==undefined ? j.hits[i] : true;
+    return `<li>${ok?'✅':'⬜'} ${esc(p)}</li>`; }).join('') + `</ul>`;
+  if(j.ng) h += `<div class="sub">⚠ 質問・提案の形や否定形が含まれています。</div>`;
+  h += `<div class="box"><div class="sub">模範解答</div>${esc(l.model)}</div><div class="box expl"><div class="sub">解説</div>${esc(l.why)}</div>`;
+  h += `<div class="sub" style="margin-top:8px">自動判定はキーワード照合です。言い換えが正しいと思う場合は、手動で切り替えられます。</div>
+  <button onclick="toggleLine()" style="margin-top:6px">${r.lOK?'不正解にする':'自分の回答は合っていたので正解にする'}</button>`;
+  return h;
+}
+
+function pick(i){ const r=res[cur]; r.pick=i; r.aOK=opts[i].ok; render(); }
+function submitLine(){
+  const r=res[cur], q=QS[order[cur]];
+  r.text=document.getElementById('ta').value;
+  r.auto = r.lOK = judgeLine(q.line, r.text).ok; render();
+}
+function skipLine(){ const r=res[cur]; r.text=''; r.auto=r.lOK=false; render(); }
+function toggleLine(){ const r=res[cur]; r.lOK=!r.lOK; render(); }
+function next(){ if(cur+1<order.length){cur++;newQ();window.scrollTo(0,0)} else finish(); }
+
+/* ----- 結果 ----- */
+function finish(){
+  let got=0, max=0;
+  order.forEach((qi,k)=>{ const q=QS[qi], r=res[k]; max++; if(r.aOK) got++; if(q.line){max++; if(r.lOK) got++;} });
+  const pct = Math.round(got/max*100), pass = pct>=80;
+  let h = `<h1>PDI タイムアウト練習問題</h1><div class="card"><div class="sub" style="text-align:center">結果</div>
+  <div class="score" style="color:${pass?'var(--ok)':'var(--ink)'}">${pct}<span style="font-size:1.2rem">%</span></div>
+  <div style="text-align:center">${got} / ${max} 点（行動＋セリフ）</div>
+  <p style="text-align:center;font-weight:700">${pass?'🎉 合格ライン（80%）クリア！':'あと少し！80%以上で合格です。'}</p>
+  <div class="row" style="justify-content:center">
+    <button class="primary" onclick="start()">もう一度（全問）</button>
+    <button onclick="home()">最初の画面（開始位置を選ぶ）</button>
+    ${(()=>{const w=wrongIds();return w.length?`<button onclick="start(wrongIds())">間違えた問題だけ復習（${w.length}問）</button>`:''})()}
+  </div></div>
+  <div class="card"><b>問題ごとの結果</b><table><tr><th>#</th><th>場面</th><th>行動</th><th>セリフ</th></tr>`;
+  order.forEach((qi,k)=>{ const q=QS[qi], r=res[k];
+    h += `<tr><td>${k+1}</td><td>${esc(q.node)}</td><td class="${r.aOK?'mk-ok':'mk-ng'}">${r.aOK?'⭕':'❌'}</td><td class="${q.line?(r.lOK?'mk-ok':'mk-ng'):'mk-na'}">${q.line?(r.lOK?'⭕':'❌'):'—'}</td></tr>`; });
+  h += `</table></div>`;
+  app.innerHTML = h; window.scrollTo(0,0);
+  if(pass){ document.getElementById('cmsg').textContent = `正答率 ${pct}%！PDIの流れがしっかり身についています。`; celebrate(); }
+}
+function wrongIds(){ return order.filter((qi,k)=>{const q=QS[qi],r=res[k];return !r.aOK||(q.line&&!r.lOK)}); }
+
+/* ----- おめでとう演出 ----- */
+let raf;
+function celebrate(){
+  document.getElementById('congrats').style.display='flex';
+  const c=document.getElementById('over'); c.style.display='block';
+  const x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight;
+  const cols=['#e94f4f','#f5a623','#f8e71c','#4caf50','#2d9cdb','#9b51e0','#ff7eb6'];
+  const ps=Array.from({length:180},()=>({x:Math.random()*c.width,y:-Math.random()*c.height,
+    w:6+Math.random()*8,h:8+Math.random()*10,vy:2+Math.random()*4,vx:-1.5+Math.random()*3,
+    r:Math.random()*6,vr:-.2+Math.random()*.4,c:cols[Math.random()*cols.length|0]}));
+  const t0=performance.now();
+  (function loop(t){
+    x.clearRect(0,0,c.width,c.height);
+    ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=p.vr; if(p.y>c.height&&t-t0<6000){p.y=-10;p.x=Math.random()*c.width}
+      x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore();});
+    if(t-t0<9000) raf=requestAnimationFrame(loop); else stopConfetti();
+  })(t0);
+}
+function stopConfetti(){ cancelAnimationFrame(raf); const c=document.getElementById('over'); c.style.display='none'; }
+function closeCongrats(){ document.getElementById('congrats').style.display='none'; }
+
+/* ----- スタート画面 ----- */
+function home(){
+  app.innerHTML = `<h1>PDI タイムアウト練習問題</h1>
+  <div class="card"><p>タイムアウトの流れ図に沿って、<b>次にやること</b>と<b>言うセリフ</b>を確認する問題集です。</p>
+  <ul>
+   <li>各問題は <b>① 親の行動（4択）</b> → <b>② セリフ（自由記述）</b> の2段階（各1点）</li>
+   <li>全 ${QS.length} 問（${QS.length+QS.filter(q=>q.line).length} 点満点）。流れ図の順に進みます。<b>途中の場面から始める</b>こともできます</li>
+   <li>答えのあとに模範解答と解説が出ます</li>
+   <li><b>80%以上</b>で「おめでとう」演出が出ます 🎉</li>
+  </ul>
+  <p class="sub">セリフは「○○ちゃん」や［ ］の部分は自由で、キーワードで自動判定します。言い換えが正しいと思う時は手動で正解にできます。</p>
+  <div class="qlabel">どこから始める？</div>
+  <select id="from" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
+    ${QS.map((q,i)=>`<option value="${i}">第${i+1}問｜${esc(q.node)}：${esc(q.scene.length>26?q.scene.slice(0,26)+'…':q.scene)}</option>`).join('')}
+  </select>
+  <label style="display:block;margin:10px 0"><input type="checkbox" id="rand"> 選んだ問題から最後までを、ランダムな順番で出題する</label>
+  <button class="primary" onclick="startHome()">スタート</button></div>`;
+}
+function startHome(){
+  let ids = QS.map((_,i)=>i).slice(+document.getElementById('from').value);
+  if(document.getElementById('rand').checked) ids = shuffle(ids);
+  start(ids);
+}
+home();
+</script>
+</body>
+</html>
