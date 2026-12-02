@@ -116,7 +116,7 @@ const QS = [
    actWhy:'ぐずぐずしている時は「5秒ルール」。5秒間静かに待ち、5秒たっても従い始めなければ「従わない」と判断します。',
    line:null},
 
- { node:'椅子の警告', scene:'5秒たっても、子どもは命令に従い始めない。',
+ { node:'椅子の警告', scene:'親が命令を出したあと、5秒たっても、子どもは命令に従い始めない。',
    act:['椅子の警告を、決まった言葉で言い切る','タイムアウトの椅子にすぐ連れて行く','もう一度、命令を繰り返す','「どうしてしないの？」と理由を尋ねる'],
    actWhy:'従わない時は、いきなり椅子へ連れて行かず、まず「警告」で2度目のチャンスを与えます。',
    line:{ ask:'椅子の警告のセリフを書いてください。\n直前の命令：「{cmd}」\n※ 子どもの名前は「○○ちゃん」とします。',
@@ -277,9 +277,23 @@ const app = document.getElementById('app');
 const total = ids => ids.reduce((s,i)=>s+1+(QS[i].line?1:0),0);
 
 let taskIdx = 0; // 今回の命令の課題（第1問・第3問・第9問で共通）
+try{ taskIdx = +localStorage.getItem('pdiLastTask') || 0; }catch(e){}
+function rand(n){ // 0〜n-1 の乱数
+  let x = Math.random()*1e9 + Date.now() + performance.now()*1000;
+  try{ x += crypto.getRandomValues(new Uint32Array(1))[0]; }catch(e){}
+  return Math.floor(x) % n;
+}
+function nextTask(){ // 課題を順番に切り替える（乱数に頼らず確実に変えられる）
+  const ta = document.getElementById('ta'); if(ta) res[cur].text = ta.value;
+  taskIdx = (taskIdx + 1) % QS[0].line.variants.length;
+  try{ localStorage.setItem('pdiLastTask', taskIdx); }catch(e){}
+  render();
+}
 function start(ids){
   order = ids || QS.map((_,i)=>i);
-  taskIdx = Math.random()*QS[0].line.variants.length|0;
+  const n = QS[0].line.variants.length; // 前回（ページを開き直した場合も）と同じ課題が続けて出ないようにする
+  taskIdx = (taskIdx + 1 + rand(n-1)) % n;
+  try{ localStorage.setItem('pdiLastTask', taskIdx); }catch(e){}
   cur = 0; res = order.map(()=>({pick:null,aOK:null,text:'',lOK:null,auto:null}));
   newQ();
 }
@@ -321,7 +335,7 @@ function render(){
       h += `<div class="qlabel">② そのときのセリフは？（自由記述）</div><div class="sub">${esc(effLine(q,r).ask).replace(/\n/g,'<br>')}</div>`;
       if(r.lOK===null){
         h += `<textarea id="ta" placeholder="ここにセリフを入力">${esc(r.text)}</textarea>
-        <div class="row" style="margin-top:10px"><button class="primary" onclick="submitLine()">回答する</button><button onclick="skipLine()">わからない</button><span class="sub hint-key">Ctrl+Enterでも回答できます</span></div>`;
+        <div class="row" style="margin-top:10px"><button class="primary" onclick="submitLine()">回答する</button><button onclick="skipLine()">わからない</button>${q.line.variants?'<button onclick="nextTask()">別の課題にする</button>':''}<span class="sub hint-key">Ctrl+Enterでも回答できます</span></div>`;
       } else {
         h += lineResult(q,r);
       }
